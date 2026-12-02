@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Valenti Primer Mapa</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.3.1/ol.css">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    .map {
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Panel selector de capas con transparencia */
+    .layer-switcher {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 1000;
+      width: 270px;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(6px);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .layer-switcher h3 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: #1f2937;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 6px;
+    }
+
+    .layer-item {
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .layer-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .layer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .layer-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .layer-opacity-value {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: #64748b;
+      min-width: 36px;
+      text-align: right;
+    }
+
+    .layer-slider {
+      width: 100%;
+      cursor: pointer;
+      accent-color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map" class="map"></div>
+
+  <aside id="layer-switcher" class="layer-switcher" aria-label="Selector de capas">
+    <h3>Capas y transparencia</h3>
+    <div id="layer-list"></div>
+  </aside>
+
+  <script src="https://cdn.jsdelivr.net/npm/ol@v10.3.1/dist/ol.js"></script>
+  <script>
+    const capaGoogleBase = new ol.layer.Tile({
+      title: 'Google Mapa Base',
+      source: new ol.source.XYZ({
+        url: 'https://mt1.google.com/vt/lyrs=r&x={x}&y={y}&z={z}',
+        attributions: 'Google'
+      })
+    });
+
+    const capaManzanos = new ol.layer.Image({
+      title: 'Polígono Manzanos',
+      source: new ol.source.ImageWMS({
+        url: 'https://geoserver.idesinde.com:8443/geoserver/ows',
+        params: {
+          LAYERS: 'valenti:poligon_manzanos',
+          FORMAT: 'IMAGE/PNG'
+        },
+        attributions: 'IDEsinde / Valenti'
+      })
+    });
+
+    const capaEjesVia = new ol.layer.Tile({
+      title: 'Línea Ejes de Vía',
+      source: new ol.source.TileWMS({
+        url: 'https://geoserver.idesinde.com:8443/geoserver/ows',
+        params: {
+          LAYERS: 'valenti:linea_ejes_via',
+          FORMAT: 'IMAGE/PNG'
+        },
+        attributions: 'IDEsinde / Valenti'
+      })
+    });
+
+    const capaAreaVerde = new ol.layer.Tile({
+      title: 'Punto Área Verde',
+      source: new ol.source.TileWMS({
+        url: 'https://geoserver.idesinde.com:8443/geoserver/ows',
+        params: {
+          LAYERS: 'valenti:punto_area_verde',
+          FORMAT: 'IMAGE/PNG'
+        },
+        attributions: 'IDEsinde / Valenti'
+      })
+    });
+
+    const layers = [
+      capaGoogleBase,
+      capaManzanos,
+      capaEjesVia,
+      capaAreaVerde
+    ];
+
+    const map = new ol.Map({
+      view: new ol.View({
+        center: ol.proj.fromLonLat([-68.197, -16.467]),
+        zoom: 12
+      }),
+      layers: layers,
+      target: 'map',
+      controls: ol.control.defaults.defaults().extend([
+        new ol.control.ScaleLine({
+          units: 'metric',
+          bar: true,
+          steps: 4,
+          text: true
+        })
+      ])
+    });
+
+    // Construir dinámicamente el selector de capas con control de transparencia
+    const layerListEl = document.getElementById('layer-list');
+
+    layers.forEach((layer, index) => {
+      const layerTitle = layer.get('title') || `Capa ${index + 1}`;
+      const initialOpacity = Math.round((layer.getOpacity() ?? 1) * 100);
+
+      const itemEl = document.createElement('div');
+      itemEl.className = 'layer-item';
+
+      const headerEl = document.createElement('div');
+      headerEl.className = 'layer-header';
+
+      const labelEl = document.createElement('label');
+      labelEl.className = 'layer-label';
+
+      const checkboxEl = document.createElement('input');
+      checkboxEl.type = 'checkbox';
+      checkboxEl.checked = layer.getVisible();
+      checkboxEl.addEventListener('change', () => {
+        layer.setVisible(checkboxEl.checked);
+      });
+
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = layerTitle;
+
+      const opacityTextEl = document.createElement('span');
+      opacityTextEl.className = 'layer-opacity-value';
+      opacityTextEl.textContent = `${initialOpacity}%`;
+
+      labelEl.appendChild(checkboxEl);
+      labelEl.appendChild(titleSpan);
+      headerEl.appendChild(labelEl);
+      headerEl.appendChild(opacityTextEl);
+
+      const sliderEl = document.createElement('input');
+      sliderEl.type = 'range';
+      sliderEl.className = 'layer-slider';
+      sliderEl.min = 0;
+      sliderEl.max = 100;
+      sliderEl.value = initialOpacity;
+      sliderEl.setAttribute('aria-label', `Transparencia de ${layerTitle}`);
+
+      sliderEl.addEventListener('input', () => {
+        const pct = Number(sliderEl.value);
+        layer.setOpacity(pct / 100);
+        opacityTextEl.textContent = `${pct}%`;
+      });
+
+      itemEl.appendChild(headerEl);
+      itemEl.appendChild(sliderEl);
+      layerListEl.appendChild(itemEl);
+    });
+  </script>
+
+</body>
+</html>
